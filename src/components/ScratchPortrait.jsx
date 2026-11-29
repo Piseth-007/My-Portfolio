@@ -63,8 +63,8 @@ export default function ScratchPortrait({ onProgressChange }) {
     const baseUrl = import.meta.env.BASE_URL || './';
     origImg.onload = onAssetLoad;
     goldImg.onload = onAssetLoad;
-    origImg.src = `${baseUrl}portraits/portrait-original.png`;
-    goldImg.src = `${baseUrl}portraits/portrait-gold.png`;
+    origImg.src = `${baseUrl}portraits/portrait-original.png?v=2`;
+    goldImg.src = `${baseUrl}portraits/portrait-gold.png?v=2`;
 
     let rafId;
 
