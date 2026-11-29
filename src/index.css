@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #F4F6F5;
+    --text-primary: #101214;
+    --text-secondary: #929A9C;
+    --accent-cyan: #00BCD4;
+    --border-line: #DDE3E2;
+    --surface-dark: #111416;
+  }
+
+  * {
+    border-color: #DDE3E2;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: #F4F6F5;
+    color: #101214;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #F4F6F5;
+    color: #101214;
+  }
+}
+
+.font-display {
+  font-family: 'Barlow Condensed', 'Impact', 'Arial Narrow', sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.font-sans-editorial {
+  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Subtle film grain overlay */
+.bg-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
+/* Custom thin architectural scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F4F6F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #BCC5C4;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00BCD4;
+}
+
+/* Subtle crosshair corner ticks */
+.tech-corner {
+  position: relative;
+}
+
+.tech-corner::before,
+.tech-corner::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  transition: border-color 0.3s ease;
+}
+
+.tech-corner::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1.5px solid #101214;
+  border-left: 1.5px solid #101214;
+}
+
+.tech-corner::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1.5px solid #101214;
+  border-right: 1.5px solid #101214;
+}
+
+.tech-corner:hover::before,
+.tech-corner:hover::after {
+  border-color: #00BCD4;
+}
+
+@keyframes pulse-cyan {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.animate-ping-slow {
+  animation: pulse-cyan 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
