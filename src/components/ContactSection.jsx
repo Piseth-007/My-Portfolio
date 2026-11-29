@@ -127,6 +127,18 @@ export default function ContactSection() {
 
               <div className="flex items-center justify-between py-4">
                 <span className="font-mono-tech text-[10px] tracking-[0.2em] text-white/45 uppercase">
+                  PHONE / TELEGRAM
+                </span>
+                <a
+                  href="tel:+855882737702"
+                  className="font-mono-tech text-xs tracking-[0.12em] text-[#F4F6F5] transition-colors hover:text-[#00BCD4]"
+                >
+                  {PERSONAL_INFO.phone}
+                </a>
+              </div>
+
+              <div className="flex items-center justify-between py-4">
+                <span className="font-mono-tech text-[10px] tracking-[0.2em] text-white/45 uppercase">
                   GITHUB PROFILE
                 </span>
                 <a
@@ -142,11 +154,17 @@ export default function ContactSection() {
 
               <div className="flex items-center justify-between py-4">
                 <span className="font-mono-tech text-[10px] tracking-[0.2em] text-white/45 uppercase">
-                  UNIVERSITY
+                  LINKEDIN NETWORK
                 </span>
-                <span className="font-mono-tech text-xs tracking-[0.12em] text-[#F4F6F5] uppercase">
-                  RUPP · IT ENGINEERING
-                </span>
+                <a
+                  href={PERSONAL_INFO.linkedin}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono-tech inline-flex items-center gap-1.5 text-xs tracking-[0.14em] text-[#F4F6F5] transition-colors hover:text-[#00BCD4]"
+                >
+                  <span>linkedin.com/in/piseth-leang</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
               </div>
             </div>
           </motion.div>

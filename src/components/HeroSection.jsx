@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownRight, Download, ArrowRight, MapPin } from 'lucide-react';
+import { ArrowDownRight, Download, ArrowRight, MapPin, FileText } from 'lucide-react';
 import ScratchPortrait from './ScratchPortrait';
 import MagneticButton from './MagneticButton';
 import { PERSONAL_INFO } from '../data/portfolioData';
@@ -214,15 +214,26 @@ export default function HeroSection({ onOpenCv }) {
       {/* BOTTOM ACTION & SOCIAL BAR */}
       <div className="border-t border-[#DDE3E2] bg-[#F4F6F5]/80 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 px-6 py-4 sm:flex-row md:px-12">
-          {/* Primary Bottom CTAs: DOWNLOAD CV & VIEW PROJECTS -> */}
+          {/* Primary Bottom CTAs: DOWNLOAD CV (direct PDF) + PREVIEW + VIEW PROJECTS -> */}
           <div className="flex w-full flex-wrap items-center justify-center gap-3 sm:w-auto sm:justify-start">
             <MagneticButton
-              onClick={onOpenCv}
+              as="a"
+              href={PERSONAL_INFO.cvUrl}
+              download="Leang_Piseth_CV.pdf"
               className="font-mono-tech group inline-flex items-center gap-2.5 border border-[#101214] bg-[#101214] px-5 py-2.5 text-[11px] font-medium tracking-[0.18em] text-[#F4F6F5] uppercase transition-colors duration-300 hover:border-[#00BCD4] hover:bg-[#00BCD4] hover:text-[#101214]"
             >
               <Download className="h-3.5 w-3.5" />
               <span>DOWNLOAD CV</span>
             </MagneticButton>
+
+            <button
+              type="button"
+              onClick={onOpenCv}
+              className="font-mono-tech inline-flex items-center gap-2 border border-[#DDE3E2] bg-white/70 px-4 py-2.5 text-[11px] font-medium tracking-[0.16em] text-[#101214] uppercase transition-colors duration-300 hover:border-[#00BCD4] hover:text-[#00BCD4]"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>PREVIEW CV</span>
+            </button>
 
             <MagneticButton
               as="a"
