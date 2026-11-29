@@ -241,9 +241,9 @@ export default function ScratchPortrait({ onProgressChange }) {
     const dist = Math.hypot(dx, dy);
     const angle = dist > 0.5 ? Math.atan2(dy, dx) : 0;
 
-    // Dynamic brush width responds subtly to sweep velocity
-    const velocityBoost = Math.min(1.32, 1 + dist / 140);
-    const baseRadius = 52 * radiusBoost * velocityBoost;
+    // Dynamic brush width responds subtly to sweep velocity (wide enough to reveal shoulder guardians)
+    const velocityBoost = Math.min(1.35, 1 + dist / 130);
+    const baseRadius = 64 * radiusBoost * velocityBoost;
 
     const step = Math.max(12, baseRadius * 0.38);
     const steps = Math.max(1, Math.ceil(dist / step));
