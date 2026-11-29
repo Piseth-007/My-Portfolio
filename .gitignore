@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+
+# Avoid Windows-to-Linux native binary lockfile conflicts (@tailwindcss/oxide, @rollup, esbuild)
+package-lock.json
+
+# Environment & local logs
+.env
+.env.*
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

@@ -1,3 +1,5 @@
+const BASE = import.meta.env.BASE_URL || './';
+
 export const PERSONAL_INFO = {
   id: 'DEVELOPER_007',
   firstName: 'LEANG',
@@ -131,7 +133,7 @@ export const PROJECTS = [
     filterGroup: 'COMMERCE',
     year: '2026',
     isLiveFeatured: true,
-    image: '/projects/botaniq.png',
+    image: `${BASE}projects/botaniq.png`,
     subtitle:
       'Modern botanical skincare online store built with React, Vite, Tailwind CSS, and a Laravel REST API.',
     description:
@@ -189,7 +191,7 @@ export const PROJECTS = [
     filterGroup: 'HOSPITALITY',
     year: '2026',
     isLiveFeatured: true,
-    image: '/projects/khmer-stay.jpg',
+    image: `${BASE}projects/khmer-stay.jpg`,
     subtitle:
       'Cambodia-inspired luxury stays & authentic Khmer travel booking website deployed on Vercel.',
     description:
@@ -214,7 +216,7 @@ export const PROJECTS = [
     filterGroup: 'HOSPITALITY',
     year: '2026',
     isLiveFeatured: true,
-    image: '/projects/room-khmer.jpg',
+    image: `${BASE}projects/room-khmer.jpg`,
     subtitle:
       'Khmer-first room rental platform helping university students and workers find rooms in Phnom Penh.',
     description:
@@ -265,7 +267,7 @@ export const CERTIFICATES = [
     issuer: 'KRU IT Solution & ETEC Center',
     date: 'JULY 15, 2026',
     credentialId: 'ID: 0002026139',
-    image: '/certificates/cert-kru-internship.jpg',
+    image: `${BASE}certificates/cert-kru-internship.jpg`,
     focus:
       'Completed Frontend Development Internship demonstrating dedication, teamwork, POS admin UI engineering, and professional growth.',
     skills: ['Frontend Development', 'POS Admin UI', 'REST APIs', 'Teamwork'],
@@ -276,7 +278,7 @@ export const CERTIFICATES = [
     issuer: 'ETEC Center · School Principal Honor',
     date: '2026',
     credentialId: 'TOP ACHIEVER · #1',
-    image: '/certificates/cert-top-achiever.jpg',
+    image: `${BASE}certificates/cert-top-achiever.jpg`,
     focus:
       'Presented for excellent achievement in successfully completing and presenting web project-course work.',
     skills: ['Top Achiever #1', 'Project Presentation', 'Web Application', 'Teamwork'],
@@ -287,7 +289,7 @@ export const CERTIFICATES = [
     issuer: 'ETEC Center · I.T Training Courses',
     date: 'SEPTEMBER 15, 2026',
     credentialId: 'ID: 2610422 ETEC',
-    image: '/certificates/cert-etec-laravel.jpg',
+    image: `${BASE}certificates/cert-etec-laravel.jpg`,
     focus:
       'Successfully completed all requirements in PHP, Laravel framework, MySQL relational databases, REST API development, and practical projects.',
     skills: ['PHP', 'Laravel', 'MySQL', 'API Development'],
@@ -298,7 +300,7 @@ export const CERTIFICATES = [
     issuer: 'ETEC Center · I.T Training Courses',
     date: 'MAY 15, 2026',
     credentialId: 'ID: 2605050 ETEC',
-    image: '/certificates/cert-etec-vuejs.jpg',
+    image: `${BASE}certificates/cert-etec-vuejs.jpg`,
     focus:
       'Successfully completed frontend web training across semantic HTML, CSS, Bootstrap, JavaScript, Vue.js components, and capstone builds.',
     skills: ['HTML & CSS', 'Bootstrap', 'JavaScript', 'Vue.js'],
