@@ -1,49 +1,152 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 const CANVAS_W = 768;
 const CANVAS_H = 1024;
 
-// Timing (ms) for the scratch trail before the original portrait smoothly reappears
+// Resolution of the procedural multi-octave paper-fiber dissolve buffer (exact 3:4 ratio)
+const DISSOLVE_W = 300;
+const DISSOLVE_H = 400;
+
 const HOLD_DURATION_MS = 160;
 const FADE_DURATION_MS = 880;
 const TOTAL_LIFE_MS = HOLD_DURATION_MS + FADE_DURATION_MS;
 
-export default function ScratchPortrait({ onProgressChange }) {
-  const containerRef = useRef(null);
+const AUTO_SWAP_INTERVAL_MS = 15000; // Auto-swap every 15 seconds
+const SWAP_DURATION_MS = 1850; // Organic paper dissolve duration
+
+const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+/**
+ * Generates a normalized multi-octave procedural paper-fiber noise field in [0.04..0.96]
+ * combining large organic islands, medium torn contours, and fine fibrous grain.
+ */
+function buildPaperNoiseMap(width, height) {
+  const hash2D = (ix, iy, seed) => {
+    let n = ix * 374761393 + iy * 668265263 + seed * 1442695041;
+    n = (n ^ (n >> 13)) * 1274126177;
+    return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+  };
+
+  const valueNoise = (x, y, freq, seed) => {
+    const gx = (x / width) * freq;
+    const gy = (y / height) * freq;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const tx = gx - x0;
+    const ty = gy - y0;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+
+    const v00 = hash2D(x0, y0, seed);
+    const v10 = hash2D(x0 + 1, y0, seed);
+    const v01 = hash2D(x0, y0 + 1, seed);
+    const v11 = hash2D(x0 + 1, y0 + 1, seed);
+
+    const a = v00 + (v10 - v00) * ux;
+    const b = v01 + (v11 - v01) * ux;
+    return a + (b - a) * uy;
+  };
+
+  const out = new Float32Array(width * height);
+  let minVal = Infinity;
+  let maxVal = -Infinity;
+
+  for (let y = 0; y < height; y++) {
+    const ny = y / height;
+    for (let x = 0; x < width; x++) {
+      const nx = x / width;
+
+      // 4 octaves: coarse islands + torn edges + fibrous paper grain
+      const o1 = valueNoise(x, y, 4.5, 11) * 0.50;
+      const o2 = valueNoise(x, y, 10.5, 29) * 0.26;
+      const o3 = valueNoise(x, y, 24.0, 53) * 0.15;
+      const o4 = valueNoise(x, y, 56.0, 97) * 0.09;
+
+      // Slight organic directional bias so paper begins dissolving from outer edges inward
+      const dx = nx - 0.5;
+      const dy = ny - 0.55;
+      const edgeBias = (1 - Math.min(1, Math.hypot(dx * 1.35, dy * 1.15))) * 0.28;
+
+      const v = o1 + o2 + o3 + o4 + edgeBias;
+      out[y * width + x] = v;
+      if (v < minVal) minVal = v;
+      if (v > maxVal) maxVal = v;
+    }
+  }
+
+  const range = maxVal - minVal || 1;
+  for (let i = 0; i < out.length; i++) {
+    out[i] = 0.04 + ((out[i] - minVal) / range) * 0.92;
+  }
+
+  return out;
+}
+
+const ScratchPortrait = forwardRef(function ScratchPortrait({ onModeChange }, ref) {
   const displayCanvasRef = useRef(null);
   const fxCanvasRef = useRef(null);
-
-  // Offscreen compositing canvases
   const maskCanvasRef = useRef(null);
   const goldWorkCanvasRef = useRef(null);
+  const glowWorkCanvasRef = useRef(null);
+
+  // Low-overhead offscreen canvases for real-time paper-fiber threshold & rim
+  const dissolveSmallCanvasRef = useRef(null);
+  const rimSmallCanvasRef = useRef(null);
+  const noiseMapRef = useRef(null);
 
   const origImgRef = useRef(null);
   const goldImgRef = useRef(null);
   const imagesLoadedRef = useRef(false);
 
-  // Active transient scratch-trail nodes & sparks
   const trailNodesRef = useRef([]);
-  const particlesRef = useRef([]);
+  const flakesRef = useRef([]);
   const lastPointRef = useRef(null);
   const pointerPosRef = useRef({ x: -200, y: -200, active: false, isDown: false });
-  const needsInitialRenderRef = useRef(true);
-  const lastReportedIntensityRef = useRef(0);
+  const needsRenderRef = useRef(true);
+
+  const isGoldModeRef = useRef(false);
+  const swapStateRef = useRef({
+    active: false,
+    fromGold: false,
+    toGold: true,
+    startAt: 0,
+    invertSweep: false,
+  });
+  const nextSwapAtRef = useRef(0);
+  const triggerSwapFnRef = useRef(null);
 
   const [isLoaded, setIsLoaded] = useState(false);
-  const [isSweeping, setIsSweeping] = useState(false);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useImperativeHandle(ref, () => ({
+    triggerSwap: () => {
+      triggerSwapFnRef.current?.();
+    },
+  }));
 
   useEffect(() => {
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = CANVAS_W;
-    maskCanvas.height = CANVAS_H;
-    maskCanvasRef.current = maskCanvas;
+    const createOffscreen = (w = CANVAS_W, h = CANVAS_H) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    };
 
-    const goldWorkCanvas = document.createElement('canvas');
-    goldWorkCanvas.width = CANVAS_W;
-    goldWorkCanvas.height = CANVAS_H;
-    goldWorkCanvasRef.current = goldWorkCanvas;
+    maskCanvasRef.current = createOffscreen();
+    goldWorkCanvasRef.current = createOffscreen();
+    glowWorkCanvasRef.current = createOffscreen();
+    dissolveSmallCanvasRef.current = createOffscreen(DISSOLVE_W, DISSOLVE_H);
+    rimSmallCanvasRef.current = createOffscreen(DISSOLVE_W, DISSOLVE_H);
+
+    // Build procedural paper-fiber noise map once
+    noiseMapRef.current = buildPaperNoiseMap(DISSOLVE_W, DISSOLVE_H);
+
+    const dsCtx = dissolveSmallCanvasRef.current.getContext('2d');
+    const rsCtx = rimSmallCanvasRef.current.getContext('2d');
+    const maskImgData = dsCtx.createImageData(DISSOLVE_W, DISSOLVE_H);
+    const rimImgData = rsCtx.createImageData(DISSOLVE_W, DISSOLVE_H);
+    const maskU32 = new Uint32Array(maskImgData.data.buffer);
+    const rimU32 = new Uint32Array(rimImgData.data.buffer);
+    let silhouetteMask = null;
 
     let loadedCount = 0;
     const origImg = new Image();
@@ -54,8 +157,21 @@ export default function ScratchPortrait({ onProgressChange }) {
       if (loadedCount === 2) {
         origImgRef.current = origImg;
         goldImgRef.current = goldImg;
+
+        // Pre-sample combined portrait alpha at 300x400 so paper flakes only spawn on the figure
+        dsCtx.clearRect(0, 0, DISSOLVE_W, DISSOLVE_H);
+        dsCtx.drawImage(origImg, 0, 0, DISSOLVE_W, DISSOLVE_H);
+        dsCtx.drawImage(goldImg, 0, 0, DISSOLVE_W, DISSOLVE_H);
+        const silData = dsCtx.getImageData(0, 0, DISSOLVE_W, DISSOLVE_H).data;
+        silhouetteMask = new Uint8Array(DISSOLVE_W * DISSOLVE_H);
+        for (let i = 0; i < silhouetteMask.length; i++) {
+          silhouetteMask[i] = silData[i * 4 + 3] > 90 ? 1 : 0;
+        }
+        dsCtx.clearRect(0, 0, DISSOLVE_W, DISSOLVE_H);
+
         imagesLoadedRef.current = true;
-        needsInitialRenderRef.current = true;
+        needsRenderRef.current = true;
+        nextSwapAtRef.current = performance.now() + AUTO_SWAP_INTERVAL_MS;
         setIsLoaded(true);
       }
     };
@@ -63,8 +179,32 @@ export default function ScratchPortrait({ onProgressChange }) {
     const baseUrl = import.meta.env.BASE_URL || './';
     origImg.onload = onAssetLoad;
     goldImg.onload = onAssetLoad;
-    origImg.src = `${baseUrl}portraits/portrait-original.png?v=2`;
-    goldImg.src = `${baseUrl}portraits/portrait-gold.png?v=2`;
+    origImg.src = `${baseUrl}portraits/portrait-original.png?v=3`;
+    goldImg.src = `${baseUrl}portraits/portrait-gold.png?v=3`;
+
+    const startSwap = (now) => {
+      if (!imagesLoadedRef.current || swapStateRef.current.active) return;
+      const fromGold = isGoldModeRef.current;
+      const toGold = !fromGold;
+      swapStateRef.current = {
+        active: true,
+        fromGold,
+        toGold,
+        startAt: now,
+        invertSweep: Math.random() > 0.5,
+      };
+      nextSwapAtRef.current = now + AUTO_SWAP_INTERVAL_MS + SWAP_DURATION_MS;
+      needsRenderRef.current = true;
+    };
+
+    triggerSwapFnRef.current = () => startSwap(performance.now());
+
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        nextSwapAtRef.current = performance.now() + AUTO_SWAP_INTERVAL_MS;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     let rafId;
 
@@ -72,8 +212,32 @@ export default function ScratchPortrait({ onProgressChange }) {
       const displayCanvas = displayCanvasRef.current;
       const fxCanvas = fxCanvasRef.current;
       const nodes = trailNodesRef.current;
+      const flakes = flakesRef.current;
 
-      // Prune expired trail nodes
+      if (
+        imagesLoadedRef.current &&
+        !swapStateRef.current.active &&
+        nextSwapAtRef.current > 0 &&
+        now >= nextSwapAtRef.current
+      ) {
+        startSwap(now);
+      }
+
+      let swapProgress = 0;
+      let threshold = 0;
+      if (swapStateRef.current.active) {
+        const elapsed = now - swapStateRef.current.startAt;
+        swapProgress = Math.min(1, elapsed / SWAP_DURATION_MS);
+        threshold = easeInOutSine(swapProgress);
+
+        if (swapProgress >= 1) {
+          isGoldModeRef.current = swapStateRef.current.toGold;
+          onModeChange?.(swapStateRef.current.toGold);
+          swapStateRef.current.active = false;
+          needsRenderRef.current = true;
+        }
+      }
+
       for (let i = nodes.length - 1; i >= 0; i--) {
         if (now - nodes[i].bornAt >= TOTAL_LIFE_MS) {
           nodes.splice(i, 1);
@@ -81,136 +245,245 @@ export default function ScratchPortrait({ onProgressChange }) {
       }
 
       const hasActiveTrail = nodes.length > 0;
+      const isSwapping = swapStateRef.current.active;
 
-      // Report live trail intensity (0-100%) throttled by integer change
-      if (onProgressChange) {
-        const rawIntensity = Math.min(100, Math.round((nodes.length / 42) * 100));
-        if (rawIntensity !== lastReportedIntensityRef.current) {
-          lastReportedIntensityRef.current = rawIntensity;
-          onProgressChange(rawIntensity);
-          setIsSweeping(rawIntensity > 0);
-        }
-      }
-
-      if ((hasActiveTrail || needsInitialRenderRef.current) && imagesLoadedRef.current && displayCanvas) {
+      if (
+        (isSwapping || hasActiveTrail || needsRenderRef.current) &&
+        imagesLoadedRef.current &&
+        displayCanvas
+      ) {
         const mCanvas = maskCanvasRef.current;
         const mCtx = mCanvas.getContext('2d');
         const gCtx = goldWorkCanvasRef.current.getContext('2d');
         const dCtx = displayCanvas.getContext('2d');
 
-        // 1. Rebuild transient scratch mask from active time-decaying stroke nodes
-        mCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-        mCtx.save();
         mCtx.globalCompositeOperation = 'source-over';
+        mCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        for (let i = 0; i < nodes.length; i++) {
-          const n = nodes[i];
-          const age = now - n.bornAt;
-          let life = 1;
-          if (age > HOLD_DURATION_MS) {
-            const t = (age - HOLD_DURATION_MS) / FADE_DURATION_MS;
-            // Cubic decay compensates for overlapping brush stamps for a silky heal-back curve
-            life = Math.max(0, Math.pow(1 - t, 3));
+        if (isSwapping && noiseMapRef.current) {
+          const noise = noiseMapRef.current;
+          const { fromGold } = swapStateRef.current;
+          const softEdge = 0.032; // Crisp fibrous torn-paper edge width
+          const rimOuter = 0.052; // Warm toasted paper / golden ember rim width
+          const totalPixels = DISSOLVE_W * DISSOLVE_H;
+
+          for (let i = 0; i < totalPixels; i++) {
+            const n = noise[i];
+            const diff = threshold - n;
+
+            // Compute dissolved fraction [0..1]
+            let dissolved = 0;
+            if (diff >= softEdge) {
+              dissolved = 1;
+            } else if (diff > -softEdge) {
+              dissolved = (diff + softEdge) / (2 * softEdge);
+            }
+
+            // Gold visibility alpha: 0->1 when dissolving to Gold; 1->0 when dissolving back to Studio
+            const goldAlpha = Math.round((fromGold ? 1 - dissolved : dissolved) * 255);
+            // Little-endian ABGR pack: (alpha << 24) | 0x00FFFFFF
+            maskU32[i] = goldAlpha > 0 ? ((goldAlpha << 24) | 0x00ffffff) >>> 0 : 0;
+
+            // Paper dissolve boundary rim (parchment cream -> warm amber -> subtle charred sepia)
+            const absDiff = diff < 0 ? -diff : diff;
+            if (absDiff < rimOuter && swapProgress > 0.02 && swapProgress < 0.98) {
+              const rimT = 1 - absDiff / rimOuter; // 1 right at torn edge, 0 outside
+              const rimAlpha = Math.round(rimT * rimT * 235);
+
+              let r, g, b;
+              if (diff > 0) {
+                // Inner freshly torn parchment / bright gold-cream fiber edge
+                r = 255;
+                g = 244;
+                b = 214;
+              } else if (absDiff < rimOuter * 0.5) {
+                // Warm toasted amber paper edge
+                r = 234;
+                g = 162;
+                b = 58;
+              } else {
+                // Subtle warm sepia paper char line
+                r = 124;
+                g = 74;
+                b = 33;
+              }
+              rimU32[i] = ((rimAlpha << 24) | (b << 16) | (g << 8) | r) >>> 0;
+            } else {
+              rimU32[i] = 0;
+            }
           }
 
-          // Scratch contracts slightly inward as the original image reappears
-          const currentRadius = n.radius * (0.68 + 0.32 * life);
+          dsCtx.putImageData(maskImgData, 0, 0);
+          rsCtx.putImageData(rimImgData, 0, 0);
 
-          // Main tactile scratch core
-          const grad = mCtx.createRadialGradient(
-            n.x,
-            n.y,
-            currentRadius * 0.52,
-            n.x,
-            n.y,
-            currentRadius
-          );
-          grad.addColorStop(0, `rgba(255, 255, 255, ${life})`);
-          grad.addColorStop(0.76, `rgba(255, 255, 255, ${life * 0.92})`);
-          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          mCtx.imageSmoothingEnabled = true;
+          mCtx.drawImage(dissolveSmallCanvasRef.current, 0, 0, CANVAS_W, CANVAS_H);
 
-          mCtx.fillStyle = grad;
-          mCtx.beginPath();
-          mCtx.arc(n.x, n.y, currentRadius, 0, Math.PI * 2);
-          mCtx.fill();
-
-          // Directional scratch ridges perpendicular & parallel to motion vector
-          const perpX = -Math.sin(n.angle);
-          const perpY = Math.cos(n.angle);
-          for (let b = 0; b < n.ridges.length; b++) {
-            const ridge = n.ridges[b];
-            const rx = n.x + perpX * ridge.offset * currentRadius;
-            const ry = n.y + perpY * ridge.offset * currentRadius;
-            const rr = currentRadius * ridge.scale;
-
-            mCtx.save();
-            mCtx.translate(rx, ry);
-            mCtx.rotate(n.angle);
-            mCtx.scale(1.45, 0.58);
-            mCtx.fillStyle = `rgba(255, 255, 255, ${life * 0.85})`;
-            mCtx.beginPath();
-            mCtx.arc(0, 0, rr, 0, Math.PI * 2);
-            mCtx.fill();
-            mCtx.restore();
+          // Spawn fluttering paper-fiber / gold-leaf flakes detaching strictly from the figure's dissolving edge
+          if (flakes.length < 56 && swapProgress > 0.05 && swapProgress < 0.94 && silhouetteMask) {
+            for (let attempt = 0; attempt < 10; attempt++) {
+              const rx = Math.floor(10 + Math.random() * (DISSOLVE_W - 20));
+              const ry = Math.floor(20 + Math.random() * (DISSOLVE_H - 30));
+              const idx = ry * DISSOLVE_W + rx;
+              if (silhouetteMask[idx] && Math.abs(noise[idx] - threshold) < 0.026) {
+                const wx = (rx / DISSOLVE_W) * CANVAS_W;
+                const wy = (ry / DISSOLVE_H) * CANVAS_H;
+                // Only spawn flakes where the portrait actually exists (opaque pixel)
+                flakes.push({
+                  x: wx,
+                  y: wy,
+                  vx: (Math.random() - 0.35) * 1.9,
+                  vy: -0.7 - Math.random() * 1.7,
+                  rot: Math.random() * Math.PI * 2,
+                  vRot: (Math.random() - 0.5) * 0.14,
+                  w: 3.5 + Math.random() * 4.5,
+                  h: 2.0 + Math.random() * 3.0,
+                  life: 1,
+                  isGold: Math.random() < 0.55,
+                });
+                break;
+              }
+            }
           }
+        } else if (isGoldModeRef.current) {
+          mCtx.fillStyle = '#FFFFFF';
+          mCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
         }
-        mCtx.restore();
 
-        // 2. Composite Gold Layer strictly inside transient scratch mask: m * Gold
+        // Interactive hover/scratch trail (reveals the opposite portrait!)
+        if (hasActiveTrail && !isSwapping) {
+          mCtx.save();
+          mCtx.globalCompositeOperation = isGoldModeRef.current
+            ? 'destination-out'
+            : 'source-over';
+
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            const age = now - n.bornAt;
+            let life = 1;
+            if (age > HOLD_DURATION_MS) {
+              const t = (age - HOLD_DURATION_MS) / FADE_DURATION_MS;
+              life = Math.max(0, Math.pow(1 - t, 3));
+            }
+
+            const currentRadius = n.radius * (0.68 + 0.32 * life);
+            const grad = mCtx.createRadialGradient(
+              n.x,
+              n.y,
+              currentRadius * 0.52,
+              n.x,
+              n.y,
+              currentRadius
+            );
+            grad.addColorStop(0, `rgba(255, 255, 255, ${life})`);
+            grad.addColorStop(0.76, `rgba(255, 255, 255, ${life * 0.92})`);
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+            mCtx.fillStyle = grad;
+            mCtx.beginPath();
+            mCtx.arc(n.x, n.y, currentRadius, 0, Math.PI * 2);
+            mCtx.fill();
+
+            const perpX = -Math.sin(n.angle);
+            const perpY = Math.cos(n.angle);
+            for (let b = 0; b < n.ridges.length; b++) {
+              const ridge = n.ridges[b];
+              const rx = n.x + perpX * ridge.offset * currentRadius;
+              const ry = n.y + perpY * ridge.offset * currentRadius;
+              const rr = currentRadius * ridge.scale;
+
+              mCtx.save();
+              mCtx.translate(rx, ry);
+              mCtx.rotate(n.angle);
+              mCtx.scale(1.45, 0.58);
+              mCtx.fillStyle = `rgba(255, 255, 255, ${life * 0.85})`;
+              mCtx.beginPath();
+              mCtx.arc(0, 0, rr, 0, Math.PI * 2);
+              mCtx.fill();
+              mCtx.restore();
+            }
+          }
+          mCtx.restore();
+        }
+
+        // Composite Gold strictly inside mCanvas -> m * Gold
         gCtx.globalCompositeOperation = 'source-over';
         gCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-        if (hasActiveTrail) {
-          gCtx.drawImage(goldImgRef.current, 0, 0, CANVAS_W, CANVAS_H);
-          gCtx.globalCompositeOperation = 'destination-in';
-          gCtx.drawImage(mCanvas, 0, 0, CANVAS_W, CANVAS_H);
-        }
+        gCtx.drawImage(goldImgRef.current, 0, 0, CANVAS_W, CANVAS_H);
+        gCtx.globalCompositeOperation = 'destination-in';
+        gCtx.drawImage(mCanvas, 0, 0, CANVAS_W, CANVAS_H);
 
-        // 3. Draw Original Layer masked by inverse scratch mask: (1 - m) * Original
+        // Composite Original masked by (1 - m) + premultiplied Gold ('lighter')
         dCtx.globalCompositeOperation = 'source-over';
         dCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
         dCtx.drawImage(origImgRef.current, 0, 0, CANVAS_W, CANVAS_H);
+        dCtx.globalCompositeOperation = 'destination-out';
+        dCtx.drawImage(mCanvas, 0, 0, CANVAS_W, CANVAS_H);
+        dCtx.globalCompositeOperation = 'lighter';
+        dCtx.drawImage(goldWorkCanvasRef.current, 0, 0, CANVAS_W, CANVAS_H);
+        dCtx.globalCompositeOperation = 'source-over';
 
-        if (hasActiveTrail) {
-          dCtx.globalCompositeOperation = 'destination-out';
-          dCtx.drawImage(mCanvas, 0, 0, CANVAS_W, CANVAS_H);
-
-          // 4. Premultiplied additive blend ('lighter') -> exact (1 - m)*Orig + m*Gold with zero halo/dip
-          dCtx.globalCompositeOperation = 'lighter';
-          dCtx.drawImage(goldWorkCanvasRef.current, 0, 0, CANVAS_W, CANVAS_H);
-          dCtx.globalCompositeOperation = 'source-over';
-        }
-
-        // Keep rendering one extra clean frame once trail finishes decaying so 100% pure original stays
-        needsInitialRenderRef.current = hasActiveTrail;
+        needsRenderRef.current = isSwapping || hasActiveTrail;
       }
 
-      // Render FX overlay (subtle cyan brush indicator + transient gold/cyan sparks)
+      // Render FX overlay: silhouette-clipped torn-paper rim + fluttering paper flakes + cursor ring
       if (fxCanvas) {
         const fCtx = fxCanvas.getContext('2d');
         fCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        const parts = particlesRef.current;
-        for (let i = parts.length - 1; i >= 0; i--) {
-          const p = parts[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.life -= 0.05;
-          if (p.life <= 0) {
-            parts.splice(i, 1);
+        if (isSwapping && displayCanvas && glowWorkCanvasRef.current && rimSmallCanvasRef.current) {
+          const gwCanvas = glowWorkCanvasRef.current;
+          const gwCtx = gwCanvas.getContext('2d');
+          gwCtx.globalCompositeOperation = 'source-over';
+          gwCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+          gwCtx.imageSmoothingEnabled = true;
+          gwCtx.drawImage(rimSmallCanvasRef.current, 0, 0, CANVAS_W, CANVAS_H);
+
+          // Clip paper-dissolve rim strictly inside the portrait silhouette
+          gwCtx.globalCompositeOperation = 'destination-in';
+          gwCtx.drawImage(displayCanvas, 0, 0, CANVAS_W, CANVAS_H);
+
+          fCtx.drawImage(gwCanvas, 0, 0, CANVAS_W, CANVAS_H);
+        }
+
+        // Fluttering torn paper / gold-fiber flakes
+        for (let i = flakes.length - 1; i >= 0; i--) {
+          const fl = flakes[i];
+          fl.x += fl.vx + Math.sin(now * 0.008 + i) * 0.35;
+          fl.y += fl.vy;
+          fl.rot += fl.vRot;
+          fl.life -= 0.024;
+
+          if (fl.life <= 0) {
+            flakes.splice(i, 1);
             continue;
           }
-          fCtx.fillStyle = p.isCyan
-            ? `rgba(0, 188, 212, ${p.life * 0.8})`
-            : `rgba(238, 193, 74, ${p.life * 0.85})`;
+
+          fCtx.save();
+          fCtx.translate(fl.x, fl.y);
+          fCtx.rotate(fl.rot);
+          fCtx.scale(fl.life, fl.life * (0.65 + 0.35 * Math.cos(fl.rot * 2)));
+          fCtx.fillStyle = fl.isGold
+            ? `rgba(234, 179, 8, ${(fl.life * 0.78).toFixed(3)})`
+            : `rgba(245, 238, 220, ${(fl.life * 0.85).toFixed(3)})`;
+          fCtx.strokeStyle = `rgba(146, 64, 14, ${(fl.life * 0.35).toFixed(3)})`;
+          fCtx.lineWidth = 0.6;
+
           fCtx.beginPath();
-          fCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+          fCtx.moveTo(-fl.w * 0.5, -fl.h * 0.3);
+          fCtx.lineTo(fl.w * 0.45, -fl.h * 0.5);
+          fCtx.lineTo(fl.w * 0.55, fl.h * 0.35);
+          fCtx.lineTo(-fl.w * 0.35, fl.h * 0.5);
+          fCtx.closePath();
           fCtx.fill();
+          fCtx.stroke();
+          fCtx.restore();
         }
 
         if (pointerPosRef.current.active) {
           const { x, y, isDown } = pointerPosRef.current;
-          const r = isDown ? 60 : 50;
-          fCtx.strokeStyle = 'rgba(0, 188, 212, 0.72)';
+          const r = isDown ? 52 : 42;
+          fCtx.strokeStyle = 'rgba(14, 116, 144, 0.5)';
           fCtx.lineWidth = 1.5;
           fCtx.beginPath();
           fCtx.arc(x, y, r, 0, Math.PI * 2);
@@ -222,8 +495,11 @@ export default function ScratchPortrait({ onProgressChange }) {
     };
 
     rafId = window.requestAnimationFrame(renderLoop);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [onProgressChange]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [onModeChange]);
 
   const toCanvasCoords = (e) => {
     const canvas = displayCanvasRef.current;
@@ -236,12 +512,13 @@ export default function ScratchPortrait({ onProgressChange }) {
   };
 
   const spawnScratchTrail = (x0, y0, x1, y1, radiusBoost = 1) => {
+    if (swapStateRef.current.active) return;
+
     const dx = x1 - x0;
     const dy = y1 - y0;
     const dist = Math.hypot(dx, dy);
     const angle = dist > 0.5 ? Math.atan2(dy, dx) : 0;
 
-    // Dynamic brush width responds subtly to sweep velocity (wide enough to reveal shoulder guardians)
     const velocityBoost = Math.min(1.35, 1 + dist / 130);
     const baseRadius = 64 * radiusBoost * velocityBoost;
 
@@ -251,12 +528,9 @@ export default function ScratchPortrait({ onProgressChange }) {
 
     for (let i = 0; i <= steps; i++) {
       const t = steps === 0 ? 1 : i / steps;
-      const cx = x0 + dx * t;
-      const cy = y0 + dy * t;
-
       trailNodesRef.current.push({
-        x: cx,
-        y: cy,
+        x: x0 + dx * t,
+        y: y0 + dy * t,
         angle,
         radius: baseRadius,
         bornAt: now,
@@ -268,27 +542,11 @@ export default function ScratchPortrait({ onProgressChange }) {
       });
     }
 
-    // Cap maximum active nodes so extreme rapid shaking stays locked at 60fps
     if (trailNodesRef.current.length > 220) {
       trailNodesRef.current.splice(0, trailNodesRef.current.length - 220);
     }
 
-    // Subtle sparks at active scratch head
-    if (particlesRef.current.length < 36 && dist > 2) {
-      const ang = angle + Math.PI + (Math.random() - 0.5) * 1.4;
-      const spd = 0.7 + Math.random() * 2.0;
-      particlesRef.current.push({
-        x: x1 + (Math.random() - 0.5) * baseRadius * 0.6,
-        y: y1 + (Math.random() - 0.5) * baseRadius * 0.6,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.3,
-        life: 1,
-        size: 1.4 + Math.random() * 2.0,
-        isCyan: Math.random() > 0.65,
-      });
-    }
-
-    needsInitialRenderRef.current = true;
+    needsRenderRef.current = true;
   };
 
   const handlePointerDown = (e) => {
@@ -306,20 +564,11 @@ export default function ScratchPortrait({ onProgressChange }) {
 
   const handlePointerMove = (e) => {
     if (!imagesLoadedRef.current) return;
-
-    if (containerRef.current && e.pointerType === 'mouse') {
-      const rect = containerRef.current.getBoundingClientRect();
-      const nx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
-      const ny = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-      setTilt({ x: nx * 6, y: ny * 5 });
-    }
-
     const pt = toCanvasCoords(e);
     pointerPosRef.current.x = pt.x;
     pointerPosRef.current.y = pt.y;
     pointerPosRef.current.active = true;
 
-    // On mouse: sweeping or dragging reveals the transient gold scratch trail; on touch: dragging reveals it
     if (e.pointerType === 'mouse' || pointerPosRef.current.isDown) {
       const prev = lastPointRef.current || pt;
       const boost = pointerPosRef.current.isDown ? 1.2 : 1.0;
@@ -333,93 +582,40 @@ export default function ScratchPortrait({ onProgressChange }) {
     lastPointRef.current = null;
     if (e.type === 'pointerleave') {
       pointerPosRef.current.active = false;
-      setTilt({ x: 0, y: 0 });
     }
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="relative flex w-full flex-col items-center justify-end select-none"
-    >
-      {/* Subtle architectural geometric frame behind portrait */}
+    <div className="relative flex w-full items-end justify-center select-none">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-6 top-8 bottom-0 border border-[#DDE3E2]/80 bg-gradient-to-b from-white/35 via-white/10 to-transparent sm:inset-x-10"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUpOrLeave}
+        onPointerCancel={handlePointerUpOrLeave}
+        onPointerLeave={handlePointerUpOrLeave}
+        style={{ touchAction: 'none' }}
+        className={`relative aspect-[3/4] h-[54vh] max-h-[780px] w-auto cursor-crosshair transition-opacity duration-500 sm:h-[66vh] lg:h-[85vh] ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
       >
-        <span className="absolute -top-px -left-px h-2.5 w-2.5 border-t-[1.5px] border-l-[1.5px] border-[#101214]" />
-        <span className="absolute -top-px -right-px h-2.5 w-2.5 border-t-[1.5px] border-r-[1.5px] border-[#101214]" />
-        <span className="absolute -bottom-px -left-px h-2.5 w-2.5 border-b-[1.5px] border-l-[1.5px] border-[#101214]" />
-        <span className="absolute -bottom-px -right-px h-2.5 w-2.5 border-b-[1.5px] border-r-[1.5px] border-[#101214]" />
-
-        <div className="absolute inset-x-0 top-1/3 border-t border-dashed border-[#DDE3E2]/70" />
-        <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-[#DDE3E2]/60" />
-
-        <div className="font-mono-tech flex items-center justify-between px-3.5 py-2.5 text-[9px] tracking-[0.2em] text-[#929A9C] uppercase">
-          <span>ID // PORTRAIT_LAYER_01</span>
-          <span className={isSweeping ? 'text-[#00BCD4]' : ''}>
-            {isSweeping ? 'GOLD TRAIL // ACTIVE' : 'SURFACE // STANDBY'}
-          </span>
-        </div>
-      </div>
-
-      {/* Floating + Parallax Interactive Portrait Stage */}
-      <motion.div
-        animate={{
-          y: [0, -5, 0],
-          x: tilt.x,
-        }}
-        transition={{
-          y: { duration: 5.5, repeat: Infinity, ease: 'easeInOut' },
-          x: { type: 'spring', stiffness: 120, damping: 20 },
-        }}
-        className="relative z-10 w-full max-w-[420px] sm:max-w-[460px] lg:max-w-[500px] xl:max-w-[530px]"
-      >
-        {!isLoaded && (
-          <div className="aspect-[3/4] w-full animate-pulse bg-[#DDE3E2]/35" />
-        )}
-
-        <div
-          data-cursor="scratch"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUpOrLeave}
-          onPointerCancel={handlePointerUpOrLeave}
-          onPointerLeave={handlePointerUpOrLeave}
-          style={{ touchAction: 'none' }}
-          className={`relative aspect-[3/4] w-full cursor-crosshair transition-opacity duration-500 ${
-            isLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <canvas
-            ref={displayCanvasRef}
-            width={CANVAS_W}
-            height={CANVAS_H}
-            aria-label="Interactive portrait of Leang Piseth. Sweep cursor or drag across the portrait to momentarily scratch and reveal the metallic gold sculpture underneath."
-            role="img"
-            className="block h-full w-full object-contain drop-shadow-[0_22px_38px_rgba(16,18,20,0.10)]"
-          />
-          <canvas
-            ref={fxCanvasRef}
-            width={CANVAS_W}
-            height={CANVAS_H}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-          />
-        </div>
-      </motion.div>
-
-      {/* Subtle Instruction Pill */}
-      <div className="relative z-20 -mt-2 flex items-center justify-center gap-2.5 border border-[#DDE3E2] bg-[#F4F6F5]/95 px-4 py-2 shadow-[0_8px_24px_rgba(16,18,20,0.05)] backdrop-blur-md">
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping-slow absolute inline-flex h-full w-full rounded-full bg-[#00BCD4]" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00BCD4]" />
-        </span>
-
-        <span className="font-mono-tech text-[10px] font-medium tracking-[0.18em] text-[#101214] uppercase">
-          SCRATCH TO DISCOVER ANOTHER SIDE
-        </span>
+        <canvas
+          ref={displayCanvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          aria-label="Interactive portrait of Leang Piseth that dissolves like paper every 15 seconds and responds to cursor hover."
+          role="img"
+          className="block h-full w-full object-contain object-bottom drop-shadow-[16px_10px_24px_rgba(15,23,42,0.16)]"
+        />
+        <canvas
+          ref={fxCanvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom"
+        />
       </div>
     </div>
   );
-}
+});
+
+export default ScratchPortrait;

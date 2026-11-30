@@ -1,281 +1,205 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownRight, Download, ArrowRight, MapPin, FileText } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Code2, GraduationCap, MapPin } from 'lucide-react';
 import ScratchPortrait from './ScratchPortrait';
-import MagneticButton from './MagneticButton';
-import { PERSONAL_INFO } from '../data/portfolioData';
 
-export default function HeroSection({ onOpenCv }) {
-  const [scratchProgress, setScratchProgress] = useState(0);
-  const [localTime, setLocalTime] = useState('');
+function CornerFrame({ children, className = '' }) {
+  return (
+    <div className={`relative px-5 py-4 ${className}`}>
+      <span className="pointer-events-none absolute top-0 left-0 h-2.5 w-2.5 border-t border-l border-slate-400/80" />
+      <span className="pointer-events-none absolute top-0 right-0 h-2.5 w-2.5 border-t border-r border-slate-400/80" />
+      <span className="pointer-events-none absolute bottom-0 left-0 h-2.5 w-2.5 border-b border-l border-slate-400/80" />
+      <span className="pointer-events-none absolute bottom-0 right-0 h-2.5 w-2.5 border-b border-r border-slate-400/80" />
+      {children}
+    </div>
+  );
+}
 
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        const formatted = new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Asia/Phnom_Penh',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }).format(new Date());
-        setLocalTime(`${formatted} ICT`);
-      } catch {
-        setLocalTime('UTC+07:00');
-      }
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
-  }, []);
+export default function HeroSection() {
+  const portraitRef = useRef(null);
+  const [isAuraActive, setIsAuraActive] = useState(false);
 
   const scrollToProjects = (e) => {
     e.preventDefault();
-    const el = document.getElementById('work');
+    const el = document.getElementById('projects');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const staggerContainer = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.09, delayChildren: 0.1 },
-    },
-  };
-
-  const fadeUp = {
-    hidden: { opacity: 0, y: 24 },
-    show: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
-    },
   };
 
   return (
     <section
       id="top"
-      className="relative z-10 flex min-h-screen flex-col justify-between border-b border-[#DDE3E2] pt-20 md:pt-24"
+      className="relative z-10 min-h-screen overflow-hidden border-b border-slate-200/80 pt-24 lg:pt-0"
     >
-      {/* Subtle Giant Editorial Background Watermark */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden text-center select-none"
-      >
-        <span className="font-display block text-[22vw] leading-none font-extrabold tracking-[-0.04em] text-[#101214]/[0.024] uppercase">
-          WEB DEV
-        </span>
-      </div>
-
-      {/* Main 3-Column Editorial Stage */}
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 items-center gap-10 px-6 pt-4 pb-8 md:px-12 lg:grid-cols-12 lg:gap-6 lg:pt-2">
-        {/* LEFT COLUMN: Editorial Identity Typography */}
-        <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          animate="show"
-          className="order-2 flex flex-col justify-center lg:order-1 lg:col-span-4"
-        >
-          {/* Developer Identifier */}
-          <motion.div variants={fadeUp} className="mb-4 flex items-center gap-3">
-            <span className="h-[1.5px] w-7 bg-[#00BCD4]" />
-            <span className="font-mono-tech text-[11px] font-semibold tracking-[0.22em] text-[#00BCD4] uppercase">
-              {PERSONAL_INFO.id}
-            </span>
-          </motion.div>
-
-          {/* Monumental Bold Condensed Name */}
-          <motion.h1
-            variants={fadeUp}
-            className="font-display text-[4.4rem] leading-[0.86] font-extrabold tracking-[-0.025em] text-[#101214] uppercase sm:text-[5.5rem] lg:text-[5.8rem] xl:text-[6.8rem]"
-          >
-            <span className="block">{PERSONAL_INFO.firstName}</span>
-            <span className="block text-[#101214]">{PERSONAL_INFO.lastName}</span>
-          </motion.h1>
-
-          {/* Role & Location Metadata Strip */}
+      {/* Main Full-Viewport Hero Container */}
+      <div className="relative mx-auto flex min-h-screen max-w-[1400px] flex-col justify-between px-6 sm:px-10 lg:px-14">
+        {/* Desktop 3-Zone Editorial Layout */}
+        <div className="grid flex-1 grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-4">
+          {/* LEFT COLUMN: Stacked Condensed Name + 3 Clean Metadata Lines */}
           <motion.div
-            variants={fadeUp}
-            className="mt-6 flex flex-col gap-2 border-l-2 border-[#00BCD4] pl-4"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="z-20 pt-2 lg:col-span-4 lg:pt-12"
           >
-            <div className="font-mono-tech text-xs font-semibold tracking-[0.18em] text-[#101214] uppercase">
-              {PERSONAL_INFO.levelLabel}
-            </div>
-            <div className="font-mono-tech flex items-center gap-1.5 text-[11px] tracking-[0.16em] text-[#929A9C] uppercase">
-              <MapPin className="h-3 w-3 text-[#00BCD4]" />
-              <span>{PERSONAL_INFO.location}</span>
-            </div>
+            <h1 className="font-display text-[4.4rem] leading-[0.88] font-extrabold tracking-[-0.02em] text-[#0A1120] uppercase sm:text-[5.5rem] xl:text-[6.2rem]">
+              <span className="block">LEANG</span>
+              <span className="block">PISETH</span>
+            </h1>
+
+            <ul className="mt-7 space-y-2.5 text-xs font-medium tracking-[0.08em] text-[#0A1120]/85 uppercase sm:text-[13px]">
+              <li className="flex items-center gap-2.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
+                <span>PHNOM PENH, CAMBODIA</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
+                <span>IT ENGINEERING, YEAR 3 AT RUPP</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Code2 className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
+                <span>FRONTEND, FULL-STACK AND REST APIS</span>
+              </li>
+            </ul>
           </motion.div>
 
-          {/* Short Editorial Introduction */}
-          <motion.p
-            variants={fadeUp}
-            className="mt-5 max-w-sm text-sm leading-relaxed text-[#101214]/80 sm:text-[15px]"
+          {/* CENTER SPACER FOR DESKTOP / SINGLE PORTRAIT FLOW ON MOBILE */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 flex items-end justify-center lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0"
           >
-            {PERSONAL_INFO.shortIntro}
-          </motion.p>
-        </motion.div>
-
-        {/* CENTER COLUMN: Signature Scratch-to-Reveal Portrait */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 18 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1], delay: 0.12 }}
-          className="order-1 flex items-end justify-center lg:order-2 lg:col-span-4"
-        >
-          <ScratchPortrait onProgressChange={setScratchProgress} />
-        </motion.div>
-
-        {/* RIGHT COLUMN: Technical Information Panel */}
-        <motion.aside
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1], delay: 0.25 }}
-          aria-label="Developer Technical Telemetry"
-          className="order-3 flex flex-col justify-center lg:col-span-4 lg:pl-6 xl:pl-12"
-        >
-          <div className="tech-corner border border-[#DDE3E2] bg-[#F4F6F5]/85 p-5 backdrop-blur-sm sm:p-6">
-            {/* Panel Header */}
-            <div className="flex items-center justify-between border-b border-[#DDE3E2] pb-3.5">
-              <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#929A9C] uppercase">
-                SYS_TELEMETRY // 01
-              </span>
-              <span className="font-mono-tech text-[10px] tracking-[0.16em] text-[#101214] uppercase">
-                {localTime}
-              </span>
+            <div className="pointer-events-auto">
+              <ScratchPortrait ref={portraitRef} onModeChange={setIsAuraActive} />
             </div>
+          </motion.div>
+          <div className="hidden lg:col-span-4 lg:block" />
 
-            {/* Status & Location Rows */}
-            <div className="divide-y divide-[#DDE3E2] border-b border-[#DDE3E2]">
-              <div className="flex items-center justify-between py-3.5">
-                <span className="font-mono-tech text-[10px] tracking-[0.18em] text-[#929A9C] uppercase">
-                  STATUS
-                </span>
-                <span className="font-mono-tech inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#101214] uppercase">
-                  <span className="h-2 w-2 rounded-full bg-[#00BCD4] shadow-[0_0_8px_#00BCD4]" />
-                  {PERSONAL_INFO.status}
-                </span>
-              </div>
+          {/* RIGHT COLUMN: 3 Minimal Open Corner-Tick Telemetry Blocks */}
+          <motion.aside
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            aria-label="At a glance"
+            className="z-20 flex flex-col gap-3.5 pb-6 lg:col-span-4 lg:items-end lg:pt-14 lg:pb-0"
+          >
+            <div className="w-full space-y-3.5 lg:max-w-[275px]">
+              {/* Block 1: CURRENTLY */}
+              <CornerFrame>
+                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                  CURRENTLY
+                </div>
+                <div className="mt-1.5 text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase">
+                  JUNIOR WEB DEVELOPER
+                </div>
+                <div className="mt-0.5 text-[11px] leading-snug tracking-[0.04em] text-slate-500 uppercase">
+                  ROYAL UNIVERSITY OF PHNOM PENH
+                </div>
+              </CornerFrame>
 
-              <div className="flex items-center justify-between py-3.5">
-                <span className="font-mono-tech text-[10px] tracking-[0.18em] text-[#929A9C] uppercase">
-                  LOCATION
-                </span>
-                <span className="font-mono-tech text-[11px] font-medium tracking-[0.14em] text-[#101214] uppercase">
-                  {PERSONAL_INFO.location}
-                </span>
-              </div>
-            </div>
+              {/* Block 2: LATEST PROJECT */}
+              <CornerFrame>
+                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                  LATEST PROJECT
+                </div>
+                <a
+                  href="#projects"
+                  onClick={scrollToProjects}
+                  className="mt-1.5 block text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase transition-colors hover:text-[#0E7490]"
+                >
+                  BOTANIQ E-COMMERCE
+                </a>
+                <div className="mt-0.5 text-[11px] tracking-[0.04em] text-slate-500 uppercase">
+                  REACT &amp; LARAVEL, 2026
+                </div>
 
-            {/* Portfolio Statistics */}
-            <div className="pt-4">
-              <div className="font-mono-tech mb-3 text-[10px] tracking-[0.2em] text-[#929A9C] uppercase">
-                PORTFOLIO STATISTICS
-              </div>
+                {/* Minimal Editorial Activity Curve */}
+                <svg
+                  viewBox="0 0 200 28"
+                  fill="none"
+                  aria-hidden="true"
+                  className="mt-2.5 h-6 w-full"
+                >
+                  <path
+                    d="M2 24 C 34 10, 52 5, 76 6 C 110 7, 146 13, 198 23"
+                    stroke="#0A1120"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </CornerFrame>
 
-              <div className="grid grid-cols-3 gap-2.5">
-                {PERSONAL_INFO.stats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="border border-[#DDE3E2] bg-white/50 p-3 transition-colors duration-300 hover:border-[#00BCD4]"
-                  >
-                    <div className="font-display text-3xl leading-none font-bold text-[#101214]">
-                      {stat.isZeroPadded
-                        ? `0${stat.value}`
-                        : `${stat.value}${stat.suffix}`}
+              {/* Block 3: AT A GLANCE */}
+              <CornerFrame>
+                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                  AT A GLANCE
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                      PROJECTS
                     </div>
-                    <div className="font-mono-tech mt-1.5 text-[9px] tracking-[0.14em] text-[#929A9C] uppercase">
-                      {stat.label}
+                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                      10+
                     </div>
                   </div>
-                ))}
-              </div>
+                  <div>
+                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                      SKILLS
+                    </div>
+                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                      15+
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                      AWARDS
+                    </div>
+                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                      4
+                    </div>
+                  </div>
+                </div>
+              </CornerFrame>
             </div>
+          </motion.aside>
+        </div>
 
-            {/* Interactive Layer Readout */}
-            <div className="mt-4 border-t border-[#DDE3E2] pt-3.5">
-              <div className="font-mono-tech mb-1.5 flex items-center justify-between text-[9px] tracking-[0.18em] uppercase">
-                <span className="text-[#929A9C]">GOLD TRAIL INTENSITY</span>
-                <span className="font-semibold text-[#101214]">
-                  {scratchProgress > 0 ? `${scratchProgress}% ACTIVE` : 'READY'}
-                </span>
-              </div>
-              <div className="h-1 w-full overflow-hidden bg-[#DDE3E2]">
-                <div
-                  style={{ width: `${scratchProgress}%` }}
-                  className="h-full bg-[#00BCD4] transition-all duration-150"
-                />
-              </div>
-            </div>
-          </div>
-        </motion.aside>
-      </div>
+        {/* Bottom Corner Controls: Left (SHOW AURA / Switch portrait) & Right (VIEW PROJECTS ↗) */}
+        <div className="relative z-30 flex items-center justify-between pb-7 sm:pb-9">
+          <button
+            type="button"
+            onClick={() => portraitRef.current?.triggerSwap()}
+            className="group flex items-center gap-3 text-left focus:outline-none"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-400/80 bg-white/70 text-[#0A1120] transition-all duration-200 group-hover:border-[#0E7490] group-hover:bg-white group-hover:text-[#0E7490]">
+              <ArrowLeftRight className="h-4 w-4" />
+            </span>
+            <span>
+              <span className="block text-[11px] font-bold tracking-[0.08em] text-[#0A1120] uppercase transition-colors group-hover:text-[#0E7490]">
+                {isAuraActive ? 'HIDE AURA' : 'SHOW AURA'}
+              </span>
+              <span className="block text-[11px] text-slate-500">
+                Switch portrait
+              </span>
+            </span>
+          </button>
 
-      {/* BOTTOM ACTION & SOCIAL BAR */}
-      <div className="border-t border-[#DDE3E2] bg-[#F4F6F5]/80 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 px-6 py-4 sm:flex-row md:px-12">
-          {/* Primary Bottom CTAs: DOWNLOAD CV (direct PDF) + PREVIEW + VIEW PROJECTS -> */}
-          <div className="flex w-full flex-wrap items-center justify-center gap-3 sm:w-auto sm:justify-start">
-            <MagneticButton
-              as="a"
-              href={PERSONAL_INFO.cvUrl}
-              download="Leang_Piseth_CV.pdf"
-              className="font-mono-tech group inline-flex items-center gap-2.5 border border-[#101214] bg-[#101214] px-5 py-2.5 text-[11px] font-medium tracking-[0.18em] text-[#F4F6F5] uppercase transition-colors duration-300 hover:border-[#00BCD4] hover:bg-[#00BCD4] hover:text-[#101214]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>DOWNLOAD CV</span>
-            </MagneticButton>
-
-            <button
-              type="button"
-              onClick={onOpenCv}
-              className="font-mono-tech inline-flex items-center gap-2 border border-[#DDE3E2] bg-white/70 px-4 py-2.5 text-[11px] font-medium tracking-[0.16em] text-[#101214] uppercase transition-colors duration-300 hover:border-[#00BCD4] hover:text-[#00BCD4]"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>PREVIEW CV</span>
-            </button>
-
-            <MagneticButton
-              as="a"
-              href="#work"
-              onClick={scrollToProjects}
-              className="font-mono-tech group inline-flex items-center gap-2 border border-[#DDE3E2] bg-white/70 px-5 py-2.5 text-[11px] font-semibold tracking-[0.18em] text-[#101214] uppercase transition-colors duration-300 hover:border-[#00BCD4] hover:text-[#00BCD4]"
-            >
+          {/* Offset-Framed Architectural VIEW PROJECTS Button */}
+          <a
+            href="#projects"
+            onClick={scrollToProjects}
+            className="group relative inline-block focus:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-1.5 -right-1.5 h-full w-full border border-[#0E7490]/45 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
+            <span className="relative inline-flex items-center gap-2.5 border border-[#0E7490]/75 bg-[#F4F6F5]/90 px-5 py-3 text-xs font-semibold tracking-[0.12em] text-[#0E7490] uppercase backdrop-blur-xs transition-colors duration-200 group-hover:bg-[#0E7490] group-hover:text-white">
               <span>VIEW PROJECTS</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            </MagneticButton>
-          </div>
-
-          {/* Small Social Links: GITHUB / LINKEDIN / EMAIL */}
-          <div className="font-mono-tech flex items-center gap-4 text-[11px] tracking-[0.18em] text-[#929A9C] uppercase">
-            <a
-              href={PERSONAL_INFO.github}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 transition-colors hover:text-[#00BCD4]"
-            >
-              <span>GITHUB</span>
-              <ArrowDownRight className="h-3 w-3 -rotate-90" />
-            </a>
-            <span className="text-[#DDE3E2]">/</span>
-            <a
-              href={PERSONAL_INFO.linkedin}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 transition-colors hover:text-[#00BCD4]"
-            >
-              <span>LINKEDIN</span>
-              <ArrowDownRight className="h-3 w-3 -rotate-90" />
-            </a>
-            <span className="text-[#DDE3E2]">/</span>
-            <a
-              href={`mailto:${PERSONAL_INFO.email}`}
-              className="inline-flex items-center gap-1 transition-colors hover:text-[#00BCD4]"
-            >
-              <span>EMAIL</span>
-              <ArrowDownRight className="h-3 w-3 -rotate-90" />
-            </a>
-          </div>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </a>
         </div>
       </div>
     </section>

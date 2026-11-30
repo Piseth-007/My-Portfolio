@@ -3,15 +3,11 @@
 @layer base {
   :root {
     --bg-primary: #F4F6F5;
+    --bg-surface: #FFFFFF;
     --text-primary: #101214;
-    --text-secondary: #929A9C;
-    --accent-cyan: #00BCD4;
-    --border-line: #DDE3E2;
-    --surface-dark: #111416;
-  }
-
-  * {
-    border-color: #DDE3E2;
+    --text-secondary: #64748B;
+    --accent: #00BCD4;
+    --border-subtle: #DDE3E2;
   }
 
   html {
@@ -28,39 +24,19 @@
   }
 }
 
-.font-display {
+.font-display,
+.font-heading {
   font-family: 'Barlow Condensed', 'Impact', 'Arial Narrow', sans-serif;
   letter-spacing: -0.02em;
 }
 
-.font-mono-tech {
+.font-mono-tech,
+.font-mono-clean {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .font-sans-editorial {
   font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-/* Subtle film grain overlay */
-.bg-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.032'/%3E%3C/svg%3E");
-}
-
-/* Custom thin architectural scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #F4F6F5;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #BCC5C4;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #00BCD4;
 }
 
 /* Subtle crosshair corner ticks */
@@ -110,4 +86,21 @@
 
 .animate-ping-slow {
   animation: pulse-cyan 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Custom thin architectural scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F4F6F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #BCC5C4;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00BCD4;
 }
