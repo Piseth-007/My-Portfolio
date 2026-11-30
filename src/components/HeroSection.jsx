@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { ArrowLeftRight, ArrowUpRight, Code2, GraduationCap, MapPin } from 'lucide-react';
 import ScratchPortrait from './ScratchPortrait';
 
+const SLOW_EASE = [0.16, 1, 0.3, 1];
+
 function CornerFrame({ children, className = '' }) {
   return (
     <div className={`relative px-5 py-4 ${className}`}>
@@ -15,7 +17,7 @@ function CornerFrame({ children, className = '' }) {
   );
 }
 
-export default function HeroSection() {
+export default function HeroSection({ isReady = true }) {
   const portraitRef = useRef(null);
   const [isAuraActive, setIsAuraActive] = useState(false);
 
@@ -34,139 +36,198 @@ export default function HeroSection() {
       <div className="relative mx-auto flex min-h-screen max-w-[1400px] flex-col justify-between px-6 sm:px-10 lg:px-14">
         {/* Desktop 3-Zone Editorial Layout */}
         <div className="grid flex-1 grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-4">
-          {/* LEFT COLUMN: Stacked Condensed Name + 3 Clean Metadata Lines */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="z-20 pt-2 lg:col-span-4 lg:pt-12"
-          >
+          {/* LEFT COLUMN: Slow-Motion Masked Name + Staggered Metadata */}
+          <div className="z-20 pt-2 lg:col-span-4 lg:pt-12">
             <h1 className="font-display text-[4.4rem] leading-[0.88] font-extrabold tracking-[-0.02em] text-[#0A1120] uppercase sm:text-[5.5rem] xl:text-[6.2rem]">
-              <span className="block">LEANG</span>
-              <span className="block">PISETH</span>
+              <span className="block overflow-hidden pb-1">
+                <motion.span
+                  initial={{ y: '110%', opacity: 0 }}
+                  animate={isReady ? { y: '0%', opacity: 1 } : { y: '110%', opacity: 0 }}
+                  transition={{ duration: 1.55, delay: 0.15, ease: SLOW_EASE }}
+                  className="block"
+                >
+                  LEANG
+                </motion.span>
+              </span>
+              <span className="block overflow-hidden pb-1">
+                <motion.span
+                  initial={{ y: '110%', opacity: 0 }}
+                  animate={isReady ? { y: '0%', opacity: 1 } : { y: '110%', opacity: 0 }}
+                  transition={{ duration: 1.55, delay: 0.32, ease: SLOW_EASE }}
+                  className="block"
+                >
+                  PISETH
+                </motion.span>
+              </span>
             </h1>
 
             <ul className="mt-7 space-y-2.5 text-xs font-medium tracking-[0.08em] text-[#0A1120]/85 uppercase sm:text-[13px]">
-              <li className="flex items-center gap-2.5">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
-                <span>PHNOM PENH, CAMBODIA</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
-                <span>IT ENGINEERING, YEAR 3 AT RUPP</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Code2 className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
-                <span>FRONTEND, FULL-STACK AND REST APIS</span>
-              </li>
+              {[
+                { icon: MapPin, text: 'PHNOM PENH, CAMBODIA' },
+                { icon: GraduationCap, text: 'IT ENGINEERING, YEAR 3 AT RUPP' },
+                { icon: Code2, text: 'FRONTEND, FULL-STACK AND REST APIS' },
+              ].map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <motion.li
+                    key={item.text}
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={isReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+                    transition={{
+                      duration: 1.35,
+                      delay: 0.52 + idx * 0.14,
+                      ease: SLOW_EASE,
+                    }}
+                    className="flex items-center gap-2.5"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#0E7490]" />
+                    <span>{item.text}</span>
+                  </motion.li>
+                );
+              })}
             </ul>
-          </motion.div>
+          </div>
 
-          {/* CENTER SPACER FOR DESKTOP / SINGLE PORTRAIT FLOW ON MOBILE */}
+          {/* CENTER PORTRAIT: Slow-Motion Rise from Bottom */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, y: 68, scale: 0.96 }}
+            animate={
+              isReady
+                ? { opacity: 1, y: 0, scale: 1 }
+                : { opacity: 0, y: 68, scale: 0.96 }
+            }
+            transition={{ duration: 1.9, delay: 0.12, ease: SLOW_EASE }}
             className="relative z-10 flex items-end justify-center lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0"
           >
             <div className="pointer-events-auto">
-              <ScratchPortrait ref={portraitRef} onModeChange={setIsAuraActive} />
+              <ScratchPortrait
+                ref={portraitRef}
+                isReady={isReady}
+                onModeChange={setIsAuraActive}
+              />
             </div>
           </motion.div>
           <div className="hidden lg:col-span-4 lg:block" />
 
-          {/* RIGHT COLUMN: 3 Minimal Open Corner-Tick Telemetry Blocks */}
-          <motion.aside
-            initial={{ opacity: 0, x: 18 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+          {/* RIGHT COLUMN: Staggered Slow-Motion Telemetry Blocks */}
+          <aside
             aria-label="At a glance"
             className="z-20 flex flex-col gap-3.5 pb-6 lg:col-span-4 lg:items-end lg:pt-14 lg:pb-0"
           >
             <div className="w-full space-y-3.5 lg:max-w-[275px]">
               {/* Block 1: CURRENTLY */}
-              <CornerFrame>
-                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
-                  CURRENTLY
-                </div>
-                <div className="mt-1.5 text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase">
-                  JUNIOR WEB DEVELOPER
-                </div>
-                <div className="mt-0.5 text-[11px] leading-snug tracking-[0.04em] text-slate-500 uppercase">
-                  ROYAL UNIVERSITY OF PHNOM PENH
-                </div>
-              </CornerFrame>
+              <motion.div
+                initial={{ opacity: 0, x: 28 }}
+                animate={isReady ? { opacity: 1, x: 0 } : { opacity: 0, x: 28 }}
+                transition={{ duration: 1.5, delay: 0.35, ease: SLOW_EASE }}
+              >
+                <CornerFrame>
+                  <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                    CURRENTLY
+                  </div>
+                  <div className="mt-1.5 text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase">
+                    JUNIOR WEB DEVELOPER
+                  </div>
+                  <div className="mt-0.5 text-[11px] leading-snug tracking-[0.04em] text-slate-500 uppercase">
+                    ROYAL UNIVERSITY OF PHNOM PENH
+                  </div>
+                </CornerFrame>
+              </motion.div>
 
               {/* Block 2: LATEST PROJECT */}
-              <CornerFrame>
-                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
-                  LATEST PROJECT
-                </div>
-                <a
-                  href="#projects"
-                  onClick={scrollToProjects}
-                  className="mt-1.5 block text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase transition-colors hover:text-[#0E7490]"
-                >
-                  BOTANIQ E-COMMERCE
-                </a>
-                <div className="mt-0.5 text-[11px] tracking-[0.04em] text-slate-500 uppercase">
-                  REACT &amp; LARAVEL, 2026
-                </div>
+              <motion.div
+                initial={{ opacity: 0, x: 28 }}
+                animate={isReady ? { opacity: 1, x: 0 } : { opacity: 0, x: 28 }}
+                transition={{ duration: 1.5, delay: 0.52, ease: SLOW_EASE }}
+              >
+                <CornerFrame>
+                  <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                    LATEST PROJECT
+                  </div>
+                  <a
+                    href="#projects"
+                    onClick={scrollToProjects}
+                    className="mt-1.5 block text-xs font-bold tracking-[0.06em] text-[#0A1120] uppercase transition-colors hover:text-[#0E7490]"
+                  >
+                    BOTANIQ E-COMMERCE
+                  </a>
+                  <div className="mt-0.5 text-[11px] tracking-[0.04em] text-slate-500 uppercase">
+                    REACT &amp; LARAVEL, 2026
+                  </div>
 
-                {/* Minimal Editorial Activity Curve */}
-                <svg
-                  viewBox="0 0 200 28"
-                  fill="none"
-                  aria-hidden="true"
-                  className="mt-2.5 h-6 w-full"
-                >
-                  <path
-                    d="M2 24 C 34 10, 52 5, 76 6 C 110 7, 146 13, 198 23"
-                    stroke="#0A1120"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </CornerFrame>
+                  {/* Slow-Motion Drawn Editorial Curve */}
+                  <svg
+                    viewBox="0 0 200 28"
+                    fill="none"
+                    aria-hidden="true"
+                    className="mt-2.5 h-6 w-full"
+                  >
+                    <motion.path
+                      d="M2 24 C 34 10, 52 5, 76 6 C 110 7, 146 13, 198 23"
+                      stroke="#0A1120"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={
+                        isReady
+                          ? { pathLength: 1, opacity: 1 }
+                          : { pathLength: 0, opacity: 0 }
+                      }
+                      transition={{ duration: 1.9, delay: 0.72, ease: SLOW_EASE }}
+                    />
+                  </svg>
+                </CornerFrame>
+              </motion.div>
 
               {/* Block 3: AT A GLANCE */}
-              <CornerFrame>
-                <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
-                  AT A GLANCE
-                </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-3">
-                  <div>
-                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
-                      PROJECTS
+              <motion.div
+                initial={{ opacity: 0, x: 28 }}
+                animate={isReady ? { opacity: 1, x: 0 } : { opacity: 0, x: 28 }}
+                transition={{ duration: 1.5, delay: 0.68, ease: SLOW_EASE }}
+              >
+                <CornerFrame>
+                  <div className="text-[10px] font-semibold tracking-[0.15em] text-[#0E7490] uppercase">
+                    AT A GLANCE
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-3">
+                    <div>
+                      <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                        PROJECTS
+                      </div>
+                      <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                        10+
+                      </div>
                     </div>
-                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
-                      10+
+                    <div>
+                      <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                        SKILLS
+                      </div>
+                      <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                        15+
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
+                        AWARDS
+                      </div>
+                      <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
+                        4
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
-                      SKILLS
-                    </div>
-                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
-                      15+
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[9px] font-medium tracking-[0.1em] text-slate-500 uppercase">
-                      AWARDS
-                    </div>
-                    <div className="font-display mt-0.5 text-2xl leading-none font-extrabold text-[#0A1120]">
-                      4
-                    </div>
-                  </div>
-                </div>
-              </CornerFrame>
+                </CornerFrame>
+              </motion.div>
             </div>
-          </motion.aside>
+          </aside>
         </div>
 
-        {/* Bottom Corner Controls: Left (SHOW AURA / Switch portrait) & Right (VIEW PROJECTS ↗) */}
-        <div className="relative z-30 flex items-center justify-between pb-7 sm:pb-9">
+        {/* Bottom Corner Controls: Slow-Motion Fade Up */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={isReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+          transition={{ duration: 1.5, delay: 0.78, ease: SLOW_EASE }}
+          className="relative z-30 flex items-center justify-between pb-7 sm:pb-9"
+        >
           <button
             type="button"
             onClick={() => portraitRef.current?.triggerSwap()}
@@ -200,7 +261,7 @@ export default function HeroSection() {
               <ArrowUpRight className="h-3.5 w-3.5" />
             </span>
           </a>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { PERSONAL_INFO } from '../data/portfolioData';
 
@@ -10,7 +11,7 @@ const NAV_ITEMS = [
   { label: 'Certificates', href: '#certificates', id: 'certificates' },
 ];
 
-export default function Navbar({ onOpenCv }) {
+export default function Navbar({ isReady = true, onOpenCv }) {
   const [activeSection, setActiveSection] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -50,7 +51,12 @@ export default function Navbar({ onOpenCv }) {
   };
 
   return (
-    <header className="pointer-events-none fixed top-4 right-0 left-0 z-50 flex justify-center px-4 sm:top-5">
+    <motion.header
+      initial={{ opacity: 0, y: -32 }}
+      animate={isReady ? { opacity: 1, y: 0 } : { opacity: 0, y: -32 }}
+      transition={{ duration: 1.45, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="pointer-events-none fixed top-4 right-0 left-0 z-50 flex justify-center px-4 sm:top-5"
+    >
       {/* Centered Floating Pill Navigation */}
       <div className="pointer-events-auto flex w-full max-w-fit items-center justify-between gap-5 rounded-full border border-slate-200/90 bg-white/92 py-1.5 pr-2 pl-5 shadow-[0_8px_30px_rgba(15,23,42,0.07)] backdrop-blur-md sm:gap-7 sm:pl-6">
         <a
@@ -135,6 +141,6 @@ export default function Navbar({ onOpenCv }) {
           </div>
         </div>
       )}
-    </header>
+    </motion.header>
   );
 }

@@ -82,7 +82,10 @@ function buildPaperNoiseMap(width, height) {
   return out;
 }
 
-const ScratchPortrait = forwardRef(function ScratchPortrait({ onModeChange }, ref) {
+const ScratchPortrait = forwardRef(function ScratchPortrait(
+  { isReady = true, onModeChange },
+  ref
+) {
   const displayCanvasRef = useRef(null);
   const fxCanvasRef = useRef(null);
   const maskCanvasRef = useRef(null);
@@ -114,6 +117,12 @@ const ScratchPortrait = forwardRef(function ScratchPortrait({ onModeChange }, re
   });
   const nextSwapAtRef = useRef(0);
   const triggerSwapFnRef = useRef(null);
+
+  useEffect(() => {
+    if (isReady && imagesLoadedRef.current) {
+      nextSwapAtRef.current = performance.now() + AUTO_SWAP_INTERVAL_MS;
+    }
+  }, [isReady]);
 
   const [isLoaded, setIsLoaded] = useState(false);
 
